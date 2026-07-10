@@ -1,0 +1,6 @@
+__pycache__/
+__pycache__/*
+host/__pycache__/*
+
+*.pyc
+README.md

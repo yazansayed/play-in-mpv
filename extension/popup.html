@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <style>
+        body { width: 420px; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 15px; }
+        
+        .nav-bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #ddd; margin-bottom: 15px; }
+        .nav-tabs { display: flex; gap: 15px; }
+        .nav-tab { cursor: pointer; font-size: 14px; font-weight: bold; color: #666; padding-bottom: 8px; border-bottom: 2px solid transparent; }
+        .nav-tab.active { color: #0078D7; border-bottom: 2px solid #0078D7; }
+        .nav-tab-badge { background: #eee; color: #333; font-size: 10px; padding: 2px 6px; border-radius: 10px; margin-left: 4px; font-weight: normal; }
+        .nav-tab.active .nav-tab-badge { background: #cce5ff; color: #004085; }
+        
+        #settings-btn { cursor: pointer; font-size: 16px; user-select: none; transition: transform 0.2s; }
+        #settings-btn:hover { transform: rotate(45deg); }
+        #settings-panel { display: none; background: #f9f9f9; padding: 12px; border: 1px solid #ddd; border-radius: 6px; margin-bottom: 15px; }
+        .setting-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12px; color: #333; cursor: pointer; }
+        .setting-row:last-child { margin-bottom: 0; }
+        
+        #stream-list { max-height: 450px; overflow-y: auto; margin-bottom: 10px; }
+        .stream { border: 1px solid #ddd; padding: 10px; margin-bottom: 10px; border-radius: 6px; background-color: #fafafa; }
+        .stream-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        
+        .badge { background: #333; color: #fff; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: bold; text-transform: uppercase; }
+        .badge.m3u8 { background: #E50914; }
+        .badge.mpd { background: #0078D7; }
+        .badge.mp4 { background: #107C10; }
+        
+        .url { font-size: 11px; color: #666; word-break: break-all; max-height: 48px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; margin-bottom: 8px; }
+        
+        button { cursor: pointer; padding: 6px 12px; background: #0078D7; color: white; border: none; border-radius: 4px; font-weight: bold; transition: background 0.2s; font-size: 12px; }
+        button:hover { background: #005A9E; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        .btn-play-master { background: #b0060f; }
+        .btn-play-master:hover { background: #8a050c; }
+        
+        .btn-download { background: #107C10; margin-left: 6px; }
+        .btn-download:hover { background: #0b580b; }
+        .btn-download-master { background: #107C10; margin-left: 6px; }
+        .btn-download-master:hover { background: #0b580b; }
+        
+        .btn-copy { background: #555; margin-left: 6px; }
+        .btn-copy:hover { background: #333; }
+        
+        .status-bar { display: flex; justify-content: space-between; align-items: center; font-size: 11px; margin-bottom: 8px; }
+        .analyzing { color: #888; font-style: italic; }
+        .error-text { color: #d8000c; font-weight: bold; }
+        
+        .metadata-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+        .meta-tag { background: #e0e0e0; color: #333; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 600; }
+        .meta-tag.duration { background: #d4edda; color: #155724; }
+        .meta-tag.resolution { background: #cce5ff; color: #004085; }
+        
+        .variant-list { margin-top: 8px; background: #ebebeb; padding: 6px; border-radius: 4px; }
+        .variant-item { display: flex; justify-content: space-between; align-items: center; padding: 6px 4px; border-bottom: 1px solid #dcdcdc; }
+        .variant-item:last-child { border-bottom: none; }
+        .variant-info { font-size: 11px; color: #333; font-weight: 500; display: flex; gap: 8px; align-items: center; }
+        .variant-btn { background: #555; padding: 4px 10px; font-size: 11px; border-radius: 3px; }
+        .variant-btn:hover { background: #333; }
+        
+        .view-controls { margin-top: 15px; border-top: 1px solid #eee; padding-top: 12px; text-align: right; }
+        .btn-secondary { background: #f4f4f4; color: #333; border: 1px solid #ccc; }
+        .btn-secondary:hover { background: #e0e0e0; }
+        
+        #global-error { color: #d8000c; font-size: 12px; margin-bottom: 10px; background: #ffd2d2; padding: 8px; border-radius: 4px; display: none; }
+
+        /* Downloads UI */
+        #downloads-view { display: none; }
+        .dl-item { border: 1px solid #ddd; padding: 10px; margin-bottom: 10px; border-radius: 6px; background-color: #fafafa; }
+        .dl-title { font-size: 12px; font-weight: bold; color: #333; margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .dl-progress-bar { width: 100%; height: 8px; background: #eee; border-radius: 4px; overflow: hidden; margin-bottom: 6px; }
+        .dl-progress-fill { height: 100%; background: #107C10; width: 0%; transition: width 0.3s ease; }
+        .dl-info { display: flex; justify-content: space-between; font-size: 11px; color: #666; align-items: center; }
+        .dl-status { font-weight: 500; }
+        .dl-btn { font-size: 11px; padding: 4px 8px; }
+        .dl-btn-danger { background: #d8000c; }
+        .dl-btn-danger:hover { background: #b0060f; }
+        
+        .dl-item.error .dl-progress-fill { background: #d8000c; width: 100%; }
+        .dl-item.error .dl-status { color: #d8000c; }
+        
+    </style>
+</head>
+<body>
+    <div class="nav-bar">
+        <div class="nav-tabs">
+            <div class="nav-tab active" id="tab-streams">Streams <span class="nav-tab-badge" id="badge-streams">0</span></div>
+            <div class="nav-tab" id="tab-downloads">Downloads <span class="nav-tab-badge" id="badge-downloads">0</span></div>
+        </div>
+        <span id="settings-btn" title="Settings">⚙️</span>
+    </div>
+    
+    <div id="settings-panel">
+        <label class="setting-row">
+            <input type="checkbox" id="toggle-enabled">
+            Enable Stream Detection (Globally)
+        </label>
+        <label class="setting-row">
+            <input type="checkbox" id="toggle-clear-on-nav">
+            Clear streams on navigation/reload
+        </label>
+    </div>
+
+    <div id="global-error"></div>
+    
+    <!-- Streams View -->
+    <div id="streams-view">
+        <div id="stream-list">Loading...</div>
+        <div class="view-controls">
+            <button id="clear-streams-btn" class="btn-secondary">Clear List</button>
+        </div>
+    </div>
+
+    <!-- Downloads View -->
+    <div id="downloads-view">
+        <div id="download-list">No downloads yet.</div>
+        <div class="view-controls">
+            <button id="open-folder-btn" class="btn-secondary" style="margin-right: 5px;">📂 Open Folder</button>
+            <button id="clear-dl-btn" class="btn-secondary">Clear Finished</button>
+        </div>
+    </div>
+    
+    <script src="popup.js"></script>
+</body>
+</html>

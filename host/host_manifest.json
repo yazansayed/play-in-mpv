@@ -1,0 +1,9 @@
+{
+  "name": "com.play_in_mpv",
+  "description": "Native Host for Play in MPV Extension",
+  "path": "D:\\play-in-mpv\\host\\play_in_mpv_host.bat",
+  "type": "stdio",
+  "allowed_origins": [
+    "chrome-extension://hadpbcpfhponefdeiplfkkflnjpplmek/"
+  ]
+}

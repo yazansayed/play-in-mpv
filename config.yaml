@@ -1,0 +1,29 @@
+# ==============================================================================
+# Play in MPV - Configuration
+# ==============================================================================
+
+# Path to the MPV executable.
+# If MPV is added to your system's PATH environment variable, use "mpv".
+# Otherwise, provide the full absolute path (e.g., "C:\\mpv\\mpv.exe" or "/usr/bin/mpv").
+# mpv_path: "E:\\mpv-x86_64-20250624-git-18defc8\\mpv.exe"
+mpv_path: "mpv"
+
+# Additional command-line arguments to pass to MPV when playing a network stream.
+mpv_options:
+  - "--hr-seek=no" # Jump to nearest keyframe instead of exact millisecond
+  - "--cache=yes" # Force cache on for network streams
+  - "--force-seekable=yes"
+  - "--demuxer-max-bytes=10MiB" # Maximum RAM allowance for the forward buffer
+  - "--demuxer-max-back-bytes=30MiB" # Keep up to 30MB of past video for instant rewind
+
+# Path to the yt-dlp executable.
+ytdlp_path: "yt-dlp"
+
+# The directory where downloaded videos will be saved.
+# You can use "~" to refer to your user's home directory.
+download_dir: "~/Downloads"
+
+# Additional command-line arguments for yt-dlp.
+ytdlp_options:
+  - "--concurrent-fragments"
+  - "4" # Speed up downloads by fetching chunks in parallel

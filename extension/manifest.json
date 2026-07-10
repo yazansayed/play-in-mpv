@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Play in MPV",
+  "version": "1.0",
+  "description": "Detects video streams and plays them in MPV player.",
+  "permissions": [
+    "webRequest",
+    "webNavigation",
+    "nativeMessaging",
+    "tabs",
+    "scripting",
+    "storage"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "icons": {
+    "64": "icon.png"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_icon": "icon.png",
+    "default_popup": "popup.html",
+    "default_title": "Play in MPV"
+  }
+}
