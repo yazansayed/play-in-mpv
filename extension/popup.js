@@ -443,9 +443,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
             if (dl.status === "starting") {
                 statusTxt.textContent = "⏳ Starting...";
+                actionBtn.textContent = "Cancel";
+                actionBtn.className = "dl-btn dl-btn-danger";
+                actionBtn.onclick = () => chrome.runtime.sendMessage({ action: "cancelDownload", downloadId: dl.id });
                 actionBtn.style.display = "inline-block";
             } else if (dl.status === "downloading") {
                 statusTxt.textContent = `⬇️ ${dl.percent}% • ${dl.speed} • ETA: ${dl.eta}`;
+                actionBtn.textContent = "Cancel";
+                actionBtn.className = "dl-btn dl-btn-danger";
+                actionBtn.onclick = () => chrome.runtime.sendMessage({ action: "cancelDownload", downloadId: dl.id });
                 actionBtn.style.display = "inline-block";
             } else if (dl.status === "merging") {
                 statusTxt.textContent = "🔄 Merging Audio/Video...";
@@ -458,11 +464,17 @@ document.addEventListener("DOMContentLoaded", () => {
             } else if (dl.status === "cancelled") {
                 statusTxt.textContent = `🛑 Cancelled`;
                 pFill.style.background = "#888";
-                actionBtn.style.display = "none";
+                actionBtn.textContent = "Resume";
+                actionBtn.className = "dl-btn dl-btn-primary";
+                actionBtn.onclick = () => chrome.runtime.sendMessage({ action: "retryDownload", downloadId: dl.id });
+                actionBtn.style.display = "inline-block";
             } else if (dl.status === "error") {
                 statusTxt.textContent = `❌ ${dl.error || 'Failed'}`;
                 statusTxt.title = dl.error || 'Failed';
-                actionBtn.style.display = "none";
+                actionBtn.textContent = "Retry";
+                actionBtn.className = "dl-btn dl-btn-primary";
+                actionBtn.onclick = () => chrome.runtime.sendMessage({ action: "retryDownload", downloadId: dl.id });
+                actionBtn.style.display = "inline-block";
             }
             
             // Appending an existing DOM node moves it to the end. 

@@ -232,6 +232,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
                 id: downloadId,
                 url: msg.stream.url,
                 title: msg.stream.title || "Video",
+                userAgent: msg.stream.userAgent,
+                referer: msg.stream.referer,
+                cookie: msg.stream.cookie,
                 status: "starting",
                 percent: 0,
                 size: "?",
@@ -307,6 +310,30 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         connectNative();
         nativePort.postMessage({ action: "cancel_download", downloadId: msg.downloadId });
         sendResponse({ success: true });
+    } else if (msg.action === "retryDownload") {
+        initStorage.then(() => {
+            let dl = downloads.find(d => d.id === msg.downloadId);
+            if (dl) {
+                dl.status = "starting";
+                dl.percent = 0;
+                dl.error = null;
+                saveState();
+                chrome.runtime.sendMessage({ action: "downloadsUpdated", downloads }).catch(()=> {});
+                
+                connectNative();
+                nativePort.postMessage({
+                    action: "download",
+                    downloadId: dl.id,
+                    url: dl.url,
+                    title: dl.title,
+                    userAgent: dl.userAgent,
+                    referer: dl.referer,
+                    cookie: dl.cookie
+                });
+            }
+            sendResponse({ success: true });
+        });
+        return true;
     } else if (msg.action === "openFolder") {
         connectNative();
         nativePort.postMessage({ action: "open_folder" });
