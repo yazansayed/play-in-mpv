@@ -25,5 +25,7 @@ download_dir: "~/Downloads"
 
 # Additional command-line arguments for yt-dlp.
 ytdlp_options:
+  - "--limit-rate"
+  - "1.5M" # Throttles download speed to avoid triggering server anti-scraping bans
   - "--concurrent-fragments"
   - "4" # Speed up downloads by fetching chunks in parallel
