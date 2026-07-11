@@ -131,13 +131,15 @@ def download_thread(msg):
                 send_message({"action": "download_status", "downloadId": download_id, "status": "merging"})
 
         process.wait()
-        if download_id in active_downloads:
+        
+        was_active = download_id in active_downloads
+        if was_active:
             del active_downloads[download_id]
             
         if process.returncode == 0:
             send_message({"action": "download_status", "downloadId": download_id, "status": "completed"})
-        elif process.returncode != 0 and download_id not in active_downloads:
-            # Process was cancelled by the user (removed from active_downloads)
+        elif process.returncode != 0 and not was_active:
+            # Process was cancelled by the user
             pass
         else:
             last_err = error_log[-1] if error_log else "Unknown error"
@@ -224,9 +226,11 @@ def main():
                             subprocess.run(['taskkill', '/F', '/T', '/PID', str(process.pid)], creationflags=0x08000000)
                         else:
                             process.terminate()
-                        send_message({"action": "download_status", "downloadId": download_id, "status": "cancelled"})
                     except Exception as e:
                         send_message({"status": "error", "message": f"Failed to cancel: {str(e)}"})
+                
+                # Always tell the UI it's cancelled to unstick it, even if process already died
+                send_message({"action": "download_status", "downloadId": download_id, "status": "cancelled"})
                 continue
 
             if action == 'open_folder':
