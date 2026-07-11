@@ -411,8 +411,18 @@ document.addEventListener("DOMContentLoaded", () => {
                 actionBtn.textContent = "Cancel";
                 actionBtn.onclick = () => chrome.runtime.sendMessage({ action: "cancelDownload", downloadId: dl.id });
                 
+                const restartBtn = document.createElement("button");
+                restartBtn.className = "dl-btn dl-btn-secondary";
+                restartBtn.textContent = "Restart";
+                restartBtn.style.display = "none";
+                restartBtn.onclick = () => chrome.runtime.sendMessage({ action: "retryDownload", downloadId: dl.id, forceRestart: true });
+                
+                const btnGroup = document.createElement("div");
+                btnGroup.appendChild(actionBtn);
+                btnGroup.appendChild(restartBtn);
+                
                 infoRow.appendChild(statusTxt);
-                infoRow.appendChild(actionBtn);
+                infoRow.appendChild(btnGroup);
                 
                 container.appendChild(title);
                 container.appendChild(pBarContainer);
@@ -428,7 +438,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const pFill = container.querySelector(".dl-progress-fill");
             const statusTxt = container.querySelector(".dl-status");
-            const actionBtn = container.querySelector(".dl-btn");
+            const actionBtn = container.querySelectorAll(".dl-btn")[0];
+            const restartBtn = container.querySelectorAll(".dl-btn")[1];
 
             if (dl.status === "completed") {
                 pFill.style.width = "100%";
@@ -447,34 +458,40 @@ document.addEventListener("DOMContentLoaded", () => {
                 actionBtn.className = "dl-btn dl-btn-danger";
                 actionBtn.onclick = () => chrome.runtime.sendMessage({ action: "cancelDownload", downloadId: dl.id });
                 actionBtn.style.display = "inline-block";
+                restartBtn.style.display = "none";
             } else if (dl.status === "downloading") {
                 statusTxt.textContent = `⬇️ ${dl.percent}% • ${dl.speed} • ETA: ${dl.eta}`;
                 actionBtn.textContent = "Cancel";
                 actionBtn.className = "dl-btn dl-btn-danger";
                 actionBtn.onclick = () => chrome.runtime.sendMessage({ action: "cancelDownload", downloadId: dl.id });
                 actionBtn.style.display = "inline-block";
+                restartBtn.style.display = "none";
             } else if (dl.status === "merging") {
                 statusTxt.textContent = "🔄 Merging Audio/Video...";
                 pFill.style.width = "100%";
                 pFill.style.background = "#0078D7";
                 actionBtn.style.display = "none";
+                restartBtn.style.display = "none";
             } else if (dl.status === "completed") {
                 statusTxt.textContent = `✅ Completed • ${dl.size || ''}`;
                 actionBtn.style.display = "none";
+                restartBtn.style.display = "none";
             } else if (dl.status === "cancelled") {
                 statusTxt.textContent = `🛑 Cancelled`;
                 pFill.style.background = "#888";
                 actionBtn.textContent = "Resume";
                 actionBtn.className = "dl-btn dl-btn-primary";
-                actionBtn.onclick = () => chrome.runtime.sendMessage({ action: "retryDownload", downloadId: dl.id });
+                actionBtn.onclick = () => chrome.runtime.sendMessage({ action: "retryDownload", downloadId: dl.id, forceRestart: false });
                 actionBtn.style.display = "inline-block";
+                restartBtn.style.display = "inline-block";
             } else if (dl.status === "error") {
                 statusTxt.textContent = `❌ ${dl.error || 'Failed'}`;
                 statusTxt.title = dl.error || 'Failed';
-                actionBtn.textContent = "Retry";
+                actionBtn.textContent = "Resume";
                 actionBtn.className = "dl-btn dl-btn-primary";
-                actionBtn.onclick = () => chrome.runtime.sendMessage({ action: "retryDownload", downloadId: dl.id });
+                actionBtn.onclick = () => chrome.runtime.sendMessage({ action: "retryDownload", downloadId: dl.id, forceRestart: false });
                 actionBtn.style.display = "inline-block";
+                restartBtn.style.display = "inline-block";
             }
             
             // Appending an existing DOM node moves it to the end. 

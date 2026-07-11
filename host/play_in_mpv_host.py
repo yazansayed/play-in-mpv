@@ -10,6 +10,7 @@ import re
 import tempfile
 import yaml
 import threading
+import collections
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(SCRIPT_DIR, "..", "config.yaml")
@@ -79,11 +80,15 @@ def download_thread(msg):
         if cookie: ytdlp_cmd.extend(['--add-header', f'Cookie:{cookie}'])
 
         ytdlp_cmd.extend(['-P', CONFIG["download_dir"]])
-        temp_dir = tempfile.gettempdir()
+        temp_dir = os.path.join(tempfile.gettempdir(), "play_in_mpv")
+        os.makedirs(temp_dir, exist_ok=True)
         ytdlp_cmd.extend(['-P', f'temp:{temp_dir}'])
         ytdlp_cmd.extend(['-o', f'{safe_title}.%(ext)s'])
         ytdlp_cmd.extend(CONFIG["ytdlp_options"])
         
+        if msg.get('force_restart'):
+            ytdlp_cmd.append('--no-continue')
+
         # Force machine-readable, uncolored terminal output
         ytdlp_cmd.extend(['--newline', '--no-colors'])
         ytdlp_cmd.append(url)
@@ -104,10 +109,13 @@ def download_thread(msg):
 
         # Regex to parse line e.g., "[download]  15.0% of ~20.00MiB at  2.00MiB/s ETA 00:05"
         progress_regex = re.compile(r'\[download\]\s+([\d\.]+)%\s+of\s+~?\s*([\d\w\.]+)\s+at\s+([\d\w\.\/]+)\s+ETA\s+([\d:]+)')
+        
+        error_log = collections.deque(maxlen=5)
 
         for line in process.stdout:
             line = line.strip()
             if not line: continue
+            error_log.append(line)
             
             m = progress_regex.search(line)
             if m:
@@ -121,8 +129,6 @@ def download_thread(msg):
                 })
             elif "[Merger]" in line:
                 send_message({"action": "download_status", "downloadId": download_id, "status": "merging"})
-            elif "has already been downloaded" in line:
-                send_message({"action": "download_status", "downloadId": download_id, "status": "completed"})
 
         process.wait()
         if download_id in active_downloads:
@@ -130,8 +136,12 @@ def download_thread(msg):
             
         if process.returncode == 0:
             send_message({"action": "download_status", "downloadId": download_id, "status": "completed"})
+        elif process.returncode != 0 and download_id not in active_downloads:
+            # Process was cancelled by the user (removed from active_downloads)
+            pass
         else:
-            send_message({"action": "download_status", "downloadId": download_id, "status": "error", "error": "Process interrupted or failed."})
+            last_err = error_log[-1] if error_log else "Unknown error"
+            send_message({"action": "download_status", "downloadId": download_id, "status": "error", "error": last_err})
             
     except Exception as e:
         if download_id in active_downloads:
@@ -208,15 +218,15 @@ def main():
                 download_id = msg.get('downloadId')
                 if download_id in active_downloads:
                     try:
-                        process = active_downloads[download_id]
+                        process = active_downloads.pop(download_id)
                         # Force Kill Process Tree on Windows to ensure child ffmpeg/aria2c threads die too
                         if os.name == 'nt':
                             subprocess.run(['taskkill', '/F', '/T', '/PID', str(process.pid)], creationflags=0x08000000)
                         else:
                             process.terminate()
                         send_message({"action": "download_status", "downloadId": download_id, "status": "cancelled"})
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        send_message({"status": "error", "message": f"Failed to cancel: {str(e)}"})
                 continue
 
             if action == 'open_folder':

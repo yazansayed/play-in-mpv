@@ -328,7 +328,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
                     title: dl.title,
                     userAgent: dl.userAgent,
                     referer: dl.referer,
-                    cookie: dl.cookie
+                    cookie: dl.cookie,
+                    force_restart: msg.forceRestart || false
                 });
             }
             sendResponse({ success: true });
