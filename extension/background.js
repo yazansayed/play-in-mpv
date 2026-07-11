@@ -329,7 +329,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
                     userAgent: dl.userAgent,
                     referer: dl.referer,
                     cookie: dl.cookie,
-                    force_restart: msg.forceRestart || false
+                    force_restart: msg.forceRestart || false,
+                    safeMode: msg.safeMode || false
                 });
             }
             sendResponse({ success: true });
@@ -346,5 +347,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             sendResponse({ success: true });
         });
         return true;
+    } else if (msg.action === "nuke") {
+        connectNative();
+        nativePort.postMessage({ action: "nuke" });
+        
+        downloads.forEach(dl => {
+            if (dl.status === "starting" || dl.status === "downloading" || dl.status === "merging") {
+                dl.status = "error";
+                dl.error = "Force killed by user.";
+            }
+        });
+        saveState();
+        chrome.runtime.sendMessage({ action: "downloadsUpdated", downloads }).catch(()=> {});
+        sendResponse({ success: true });
     }
 });

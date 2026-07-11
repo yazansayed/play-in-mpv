@@ -80,6 +80,8 @@
         .dl-btn-primary:hover { background: #005A9E; }
         .dl-btn-secondary { background: #555; color: white; margin-left: 4px; }
         .dl-btn-secondary:hover { background: #333; }
+        .dl-btn-warning { background: #d39e00; color: white; margin-left: 4px; }
+        .dl-btn-warning:hover { background: #b58800; }
         
         .dl-item.error .dl-progress-fill { background: #d8000c; width: 100%; }
         .dl-item.error .dl-status { color: #d8000c; }
@@ -120,6 +122,7 @@
     <div id="downloads-view">
         <div id="download-list">No downloads yet.</div>
         <div class="view-controls">
+            <button id="nuke-btn" class="btn-secondary" style="margin-right: 5px; background: #d8000c; color: white; border: none;" title="Kill all background yt-dlp & python host processes">💀 Nuke Stuck DLs</button>
             <button id="open-folder-btn" class="btn-secondary" style="margin-right: 5px;">📂 Open Folder</button>
             <button id="clear-dl-btn" class="btn-secondary">Clear Finished</button>
         </div>

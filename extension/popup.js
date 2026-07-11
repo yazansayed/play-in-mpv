@@ -417,9 +417,17 @@ document.addEventListener("DOMContentLoaded", () => {
                 restartBtn.style.display = "none";
                 restartBtn.onclick = () => chrome.runtime.sendMessage({ action: "retryDownload", downloadId: dl.id, forceRestart: true });
                 
+                const safeBtn = document.createElement("button");
+                safeBtn.className = "dl-btn dl-btn-warning";
+                safeBtn.textContent = "Safe DL";
+                safeBtn.title = "Downloads slowly sequentially to bypass fragment errors";
+                safeBtn.style.display = "none";
+                safeBtn.onclick = () => chrome.runtime.sendMessage({ action: "retryDownload", downloadId: dl.id, forceRestart: true, safeMode: true });
+                
                 const btnGroup = document.createElement("div");
                 btnGroup.appendChild(actionBtn);
                 btnGroup.appendChild(restartBtn);
+                btnGroup.appendChild(safeBtn);
                 
                 infoRow.appendChild(statusTxt);
                 infoRow.appendChild(btnGroup);
@@ -440,6 +448,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const statusTxt = container.querySelector(".dl-status");
             const actionBtn = container.querySelectorAll(".dl-btn")[0];
             const restartBtn = container.querySelectorAll(".dl-btn")[1];
+            const safeBtn = container.querySelectorAll(".dl-btn")[2];
 
             if (dl.status === "completed") {
                 pFill.style.width = "100%";
@@ -459,6 +468,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 actionBtn.onclick = () => chrome.runtime.sendMessage({ action: "cancelDownload", downloadId: dl.id });
                 actionBtn.style.display = "inline-block";
                 restartBtn.style.display = "none";
+                safeBtn.style.display = "none";
             } else if (dl.status === "downloading") {
                 statusTxt.textContent = `⬇️ ${dl.percent}% • ${dl.speed} • ETA: ${dl.eta}`;
                 actionBtn.textContent = "Cancel";
@@ -466,16 +476,19 @@ document.addEventListener("DOMContentLoaded", () => {
                 actionBtn.onclick = () => chrome.runtime.sendMessage({ action: "cancelDownload", downloadId: dl.id });
                 actionBtn.style.display = "inline-block";
                 restartBtn.style.display = "none";
+                safeBtn.style.display = "none";
             } else if (dl.status === "merging") {
                 statusTxt.textContent = "🔄 Merging Audio/Video...";
                 pFill.style.width = "100%";
                 pFill.style.background = "#0078D7";
                 actionBtn.style.display = "none";
                 restartBtn.style.display = "none";
+                safeBtn.style.display = "none";
             } else if (dl.status === "completed") {
                 statusTxt.textContent = `✅ Completed • ${dl.size || ''}`;
                 actionBtn.style.display = "none";
                 restartBtn.style.display = "none";
+                safeBtn.style.display = "none";
             } else if (dl.status === "cancelled") {
                 statusTxt.textContent = `🛑 Cancelled`;
                 pFill.style.background = "#888";
@@ -484,6 +497,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 actionBtn.onclick = () => chrome.runtime.sendMessage({ action: "retryDownload", downloadId: dl.id, forceRestart: false });
                 actionBtn.style.display = "inline-block";
                 restartBtn.style.display = "inline-block";
+                safeBtn.style.display = "none";
             } else if (dl.status === "error") {
                 statusTxt.textContent = `❌ ${dl.error || 'Failed'}`;
                 statusTxt.title = dl.error || 'Failed';
@@ -492,6 +506,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 actionBtn.onclick = () => chrome.runtime.sendMessage({ action: "retryDownload", downloadId: dl.id, forceRestart: false });
                 actionBtn.style.display = "inline-block";
                 restartBtn.style.display = "inline-block";
+                safeBtn.style.display = "inline-block";
             }
             
             // Appending an existing DOM node moves it to the end. 
@@ -690,6 +705,12 @@ document.addEventListener("DOMContentLoaded", () => {
     
     document.getElementById("open-folder-btn").addEventListener("click", () => {
         chrome.runtime.sendMessage({ action: "openFolder" });
+    });
+
+    document.getElementById("nuke-btn").addEventListener("click", () => {
+        if (confirm("This will forcefully kill ALL background yt-dlp processes and stuck Python hosts. Use this if downloads are completely frozen. Continue?")) {
+            chrome.runtime.sendMessage({ action: "nuke" });
+        }
     });
 
     // Settings UI Logic

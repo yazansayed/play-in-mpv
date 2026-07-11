@@ -11,6 +11,8 @@ import tempfile
 import yaml
 import threading
 import collections
+import glob
+import shutil
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(SCRIPT_DIR, "..", "config.yaml")
@@ -43,12 +45,22 @@ CONFIG = load_config()
 send_lock = threading.Lock()
 active_downloads = {}
 
+def cleanup_and_exit():
+    for dl_id, process in list(active_downloads.items()):
+        try:
+            if os.name == 'nt':
+                subprocess.run(['taskkill', '/F', '/T', '/PID', str(process.pid)], creationflags=0x08000000)
+            else:
+                process.terminate()
+        except: pass
+    sys.exit(0)
+
 def read_message():
     """Reads a message formatted with Chrome's Native Messaging protocol."""
     # Read the message length (first 4 bytes)
     raw_length = sys.stdin.buffer.read(4)
     if len(raw_length) == 0:
-        sys.exit(0)
+        cleanup_and_exit()
     message_length = struct.unpack('@I', raw_length)[0]
     
     # Read the JSON payload
@@ -80,11 +92,29 @@ def download_thread(msg):
         if cookie: ytdlp_cmd.extend(['--add-header', f'Cookie:{cookie}'])
 
         ytdlp_cmd.extend(['-P', CONFIG["download_dir"]])
-        temp_dir = os.path.join(tempfile.gettempdir(), "play_in_mpv")
-        os.makedirs(temp_dir, exist_ok=True)
-        ytdlp_cmd.extend(['-P', f'temp:{temp_dir}'])
-        ytdlp_cmd.extend(['-o', f'{safe_title}.%(ext)s'])
-        ytdlp_cmd.extend(CONFIG["ytdlp_options"])
+        
+        # Use the purely ASCII download_id as the filename to bypass yt-dlp's 
+        # concurrent-fragments Unicode encoding bug on Windows.
+        ytdlp_cmd.extend(['-o', f'{download_id}.%(ext)s'])
+        
+        options = CONFIG["ytdlp_options"].copy()
+        if msg.get('safeMode'):
+            # Strip concurrent fragments for encrypted HLS streams to prevent Windows file-locking crashes
+            new_options = []
+            skip_next = False
+            for opt in options:
+                if skip_next:
+                    skip_next = False
+                    continue
+                if opt in ['--concurrent-fragments', '-N']:
+                    skip_next = True
+                    continue
+                if opt.startswith('--concurrent-fragments='):
+                    continue
+                new_options.append(opt)
+            options = new_options
+            
+        ytdlp_cmd.extend(options)
         
         if msg.get('force_restart'):
             ytdlp_cmd.append('--no-continue')
@@ -137,6 +167,29 @@ def download_thread(msg):
             del active_downloads[download_id]
             
         if process.returncode == 0:
+            # Rename the UUID file back to the user's requested title
+            download_dir = CONFIG["download_dir"]
+            # Find the successfully downloaded file (ignoring .part/.ytdl if any leftover)
+            downloaded_files = [f for f in glob.glob(os.path.join(download_dir, f"{download_id}.*")) if not f.endswith('.part') and not f.endswith('.ytdl')]
+            
+            if downloaded_files:
+                original_path = downloaded_files[0]
+                ext = os.path.splitext(original_path)[1]
+                final_name = f"{safe_title}{ext}"
+                final_path = os.path.join(download_dir, final_name)
+                
+                # Avoid overwriting existing files with the exact same name
+                counter = 1
+                while os.path.exists(final_path):
+                    final_name = f"{safe_title} ({counter}){ext}"
+                    final_path = os.path.join(download_dir, final_name)
+                    counter += 1
+                    
+                try:
+                    shutil.move(original_path, final_path)
+                except Exception as e:
+                    print(f"Failed to rename file: {e}") # Failsafe, leaves it as UUID
+            
             send_message({"action": "download_status", "downloadId": download_id, "status": "completed"})
         elif process.returncode != 0 and not was_active:
             # Process was cancelled by the user
@@ -157,7 +210,7 @@ def main():
             action = msg.get('action', 'play')
             url = msg.get('url')
             
-            if not url:
+            if not url and action not in ['cancel_download', 'open_folder', 'nuke']:
                 send_message({"status": "error", "message": "No URL provided"})
                 continue
 
@@ -214,6 +267,21 @@ def main():
                     send_message({"status": "success", "resolution": resolution})
                 except Exception as e:
                     send_message({"status": "error", "message": str(e)})
+                continue
+
+            if action == 'nuke':
+                try:
+                    if os.name == 'nt':
+                        subprocess.run(['taskkill', '/F', '/IM', 'yt-dlp.exe', '/T'], creationflags=0x08000000, capture_output=True)
+                        current_pid = os.getpid()
+                        kill_cmd = f'wmic process where "name=\'python.exe\' and commandline like \'%play_in_mpv_host.py%\' and processid != {current_pid}" call terminate'
+                        subprocess.run(kill_cmd, shell=True, creationflags=0x08000000, capture_output=True)
+                    else:
+                        subprocess.run(['killall', '-9', 'yt-dlp'], capture_output=True)
+                    active_downloads.clear()
+                    send_message({"status": "success", "action": "nuke", "message": "Nuked all background processes."})
+                except Exception as e:
+                    send_message({"status": "error", "message": f"Nuke failed: {str(e)}"})
                 continue
 
             if action == 'cancel_download':
@@ -280,7 +348,7 @@ def main():
             cmd.extend(CONFIG["mpv_options"])
 
             # Launch MPV detached, without showing the brief cmd black window
-            CREATE_NO_WINDOW = 0x08000000
+            CREATE_NO_WINDOW = 0x08000000 if os.name == 'nt' else 0
             subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=CREATE_NO_WINDOW)
             
             # Inform extension it worked
